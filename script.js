@@ -155,8 +155,12 @@
   /* ---------- Vertical slideshow (videos come from the Google Drive folder) ---------- */
   function verticalCard(v) {
     const video = { id: v.id, title: v.title || "Vertical Video", short: true, drive: true };
-    const img = h("img", { src: driveThumbUrl(v.id), alt: "", loading: "lazy", width: "270", height: "480" });
-    img.addEventListener("error", () => img.remove());
+    const first = v.thumb || driveThumbUrl(v.id);
+    const img = h("img", { src: first, alt: "", loading: "lazy", width: "270", height: "480", referrerpolicy: "no-referrer" });
+    img.addEventListener("error", () => {
+      if (img.src !== driveThumbUrl(v.id)) img.src = driveThumbUrl(v.id);
+      else img.remove();
+    });
     const btn = h("button", { class: "vcard", type: "button", "aria-label": `Play ${video.title}` },
       h("span", { class: "thumb" }, img, h("span", { class: "play", "aria-hidden": "true" })),
       h("span", { class: "cap" },
