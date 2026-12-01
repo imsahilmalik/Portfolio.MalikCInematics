@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch the latest YouTube videos
+      - name: Fetch the latest YouTube and Drive videos
+        env:
+          DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
         run: python scripts/update_videos.py
 
       - uses: actions/configure-pages@v5
