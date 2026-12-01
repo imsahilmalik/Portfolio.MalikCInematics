@@ -69,7 +69,7 @@ def fetch_vertical():
     params = urllib.parse.urlencode(
         {
             "q": query,
-            "fields": "files(id,name,createdTime)",
+            "fields": "files(id,name,createdTime,thumbnailLink)",
             "orderBy": "createdTime desc",
             "pageSize": "50",
             "key": DRIVE_API_KEY,
@@ -93,7 +93,7 @@ def fetch_vertical():
                 "id": file_id,
                 "title": title,
                 "published": item.get("createdTime", ""),
-            }
+                "thumb": (item.get("thumbnailLink", "") or "").replace("=s220", "=s640"),            }
         )
     return videos
 
