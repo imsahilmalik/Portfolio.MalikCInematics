@@ -7,10 +7,8 @@
     channelUrl: "https://www.youtube.com/@malik.cinematics",
     maxVideos: 9,
     maxShorts: 10,
-    // Optional: paste the Google Drive FILE id of the vertical sample here.
-    // Drive file link looks like https://drive.google.com/file/d/FILE_ID/view
-    // The file must be shared as "Anyone with the link: Viewer".
-    verticalDriveFileId: ""
+    // Vertical slideshow always shows at least this many cards (empty ones stay blank).
+    minVerticalSlots: 4
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -28,7 +26,9 @@
   }
 
   const thumbUrl = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  const driveThumbUrl = (id) => `https://drive.google.com/thumbnail?id=${id}&sz=w480`;
   const validId = (id) => typeof id === "string" && /^[\w-]{11}$/.test(id);
+  const validDriveId = (id) => typeof id === "string" && /^[\w-]{20,}$/.test(id);
 
   function formatDate(iso) {
     const d = new Date(iso);
@@ -41,16 +41,21 @@
   const frame = $("#player-frame");
 
   function openPlayer(video) {
-    if (!dialog || !validId(video.id)) return;
-    frame.replaceChildren(
-      h("iframe", {
-        src: `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&playsinline=1`,
-        title: video.title || "Video",
-        allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
-        allowfullscreen: "",
-        referrerpolicy: "strict-origin-when-cross-origin"
-      })
-    );
+    if (!dialog) return;
+    const props = {
+      title: video.title || "Video",
+      allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
+      allowfullscreen: ""
+    };
+    if (video.drive) {
+      if (!validDriveId(video.id)) return;
+      props.src = `https://drive.google.com/file/d/${video.id}/preview`;
+    } else {
+      if (!validId(video.id)) return;
+      props.src = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&playsinline=1`;
+      props.referrerpolicy = "strict-origin-when-cross-origin";
+    }
+    frame.replaceChildren(h("iframe", props));
     dialog.classList.toggle("is-short", Boolean(video.short));
     if (typeof dialog.showModal === "function") dialog.showModal();
   }
@@ -147,19 +152,58 @@
     }
   }
 
-  /* ---------- Vertical sample ---------- */
-  function initVertical() {
-    const id = CONFIG.verticalDriveFileId.trim();
-    if (!/^[\w-]{10,}$/.test(id)) return;
-    $("#phone").replaceChildren(
-      h("iframe", {
-        src: `https://drive.google.com/file/d/${id}/preview`,
-        title: "Vertical talking head sample",
-        allow: "autoplay; fullscreen",
-        allowfullscreen: "",
-        loading: "lazy"
-      })
+  /* ---------- Vertical slideshow (videos come from the Google Drive folder) ---------- */
+  function verticalCard(v) {
+    const video = { id: v.id, title: v.title || "Vertical Video", short: true, drive: true };
+    const img = h("img", { src: driveThumbUrl(v.id), alt: "", loading: "lazy", width: "270", height: "480" });
+    img.addEventListener("error", () => img.remove());
+    const btn = h("button", { class: "vcard", type: "button", "aria-label": `Play ${video.title}` },
+      h("span", { class: "thumb" }, img, h("span", { class: "play", "aria-hidden": "true" })),
+      h("span", { class: "cap" },
+        h("span", { class: "cap-title", text: video.title }),
+        h("span", { class: "cap-date", text: formatDate(v.published) })
+      )
     );
+    btn.addEventListener("click", () => openPlayer(video));
+    return btn;
+  }
+
+  async function initVertical() {
+    const rail = $("#vertical-rail");
+    if (!rail) return;
+
+    let list = [];
+    try {
+      const res = await fetch("vertical.json", { cache: "no-cache" });
+      if (res.ok) {
+        const data = await res.json();
+        list = (Array.isArray(data) ? data : data.videos || []).filter((v) => validDriveId(v.id));
+      }
+    } catch (err) {
+      // No vertical.json yet: the blank cards below stay.
+    }
+
+    const cards = list.map(verticalCard);
+    while (cards.length < CONFIG.minVerticalSlots) {
+      cards.push(h("div", { class: "vcard blank", "aria-hidden": "true" }, h("span", { class: "thumb" })));
+    }
+    rail.replaceChildren(...cards);
+
+    const prev = $("#v-prev");
+    const next = $("#v-next");
+    const step = () => {
+      const card = rail.querySelector(".vcard");
+      return card ? card.getBoundingClientRect().width + 16 : 200;
+    };
+    const updateNav = () => {
+      prev.disabled = rail.scrollLeft <= 2;
+      next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+    };
+    prev.addEventListener("click", () => rail.scrollBy({ left: -step(), behavior: "smooth" }));
+    next.addEventListener("click", () => rail.scrollBy({ left: step(), behavior: "smooth" }));
+    rail.addEventListener("scroll", updateNav, { passive: true });
+    window.addEventListener("resize", updateNav);
+    updateNav();
   }
 
   /* ---------- Timeline bar (scroll progress and navigation) ---------- */
@@ -232,8 +276,7 @@
   const yearEl = $("#year");
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
-  initVertical();
   const refreshTimeline = initTimeline();
-  loadVideos().then(refreshTimeline);
+  Promise.all([loadVideos(), initVertical()]).then(refreshTimeline);
   window.addEventListener("load", refreshTimeline);
 })();
