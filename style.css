@@ -495,3 +495,52 @@ dialog#player.is-short .player-frame {
 @media (prefers-reduced-motion: reduce) {
   .line > span { animation: none; }
 }
+
+/* Vertical slideshow */
+.vslider { position: relative; margin-bottom: clamp(32px, 5vw, 56px); }
+.vrail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  min-height: 360px;
+  padding-bottom: 4px;
+}
+.vrail::-webkit-scrollbar { display: none; }
+.vcard {
+  flex: 0 0 clamp(170px, 22vw, 230px);
+  scroll-snap-align: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.vcard .thumb { aspect-ratio: 9 / 16; }
+.vcard:hover .thumb img { filter: brightness(1.12); }
+.vcard .play { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+.vcard .play::after { left: 19px; top: 14px; border-width: 10px 0 10px 16px; }
+.vcard.blank { cursor: default; }
+.vcard.blank .thumb { border: 1px solid var(--line); }
+.vnav {
+  position: absolute;
+  top: 40%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(11, 7, 19, 0.85);
+  color: var(--bone);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.vnav:hover { border-color: var(--lilac); }
+.vnav:disabled { opacity: 0.25; cursor: default; }
+.vnav.prev { left: -8px; }
+.vnav.next { right: -8px; }
